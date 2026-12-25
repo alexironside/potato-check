@@ -315,14 +315,30 @@ end
 
 ---------------------------------------------------------------- before / after
 
--- A snapshot is { score, time, metrics, scripts = { "path|rule" = count } }
+-- A snapshot is { score, time, metrics, scripts = { { key = "path|rule", count = n } } }
+-- Script paths are kept as values, not table keys: plugin:SetSetting changes "." to "_" in keys.
 function Analyzer.snapshot(result, metrics, scriptFindings, time)
-	local scripts = {}
+	local counts, scripts = {}, {}
 	for _, f in scriptFindings do
 		local key = f.path .. "|" .. f.rule
-		scripts[key] = (scripts[key] or 0) + 1
+		counts[key] = (counts[key] or 0) + 1
+	end
+	for key, count in counts do
+		table.insert(scripts, { key = key, count = count })
 	end
 	return { score = result.score, time = time, metrics = metrics, scripts = scripts }
+end
+
+-- Returns nil for scans saved by v1.0.0, whose paths were already damaged.
+local function countByKey(snapshot)
+	local counts = {}
+	for _, entry in snapshot.scripts or {} do
+		if type(entry) ~= "table" then
+			return nil
+		end
+		counts[entry.key] = entry.count
+	end
+	return counts
 end
 
 function Analyzer.diff(before, after)
@@ -334,14 +350,17 @@ function Analyzer.diff(before, after)
 		end
 	end
 	local added, fixed = {}, {}
-	for key, count in after.scripts do
-		if count > (before.scripts[key] or 0) then
-			table.insert(added, key)
+	local old, new = countByKey(before), countByKey(after)
+	if old and new then
+		for key, count in new do
+			if count > (old[key] or 0) then
+				table.insert(added, key)
+			end
 		end
-	end
-	for key, count in before.scripts do
-		if count > (after.scripts[key] or 0) then
-			table.insert(fixed, key)
+		for key, count in old do
+			if count > (new[key] or 0) then
+				table.insert(fixed, key)
+			end
 		end
 	end
 	table.sort(added)
