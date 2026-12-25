@@ -19,6 +19,8 @@ Analyzer.Checks = {
 }
 Analyzer.StreamingPenalty = 10
 Analyzer.ScriptMax = 30
+-- A loop that never pauses freezes the game, so nothing else can make up for it.
+Analyzer.EndlessLoopCap = 50
 Analyzer.ScriptWeight = {
 	endlessLoop = 10,
 	frameScan = 5,
@@ -95,8 +97,9 @@ end
 
 ---------------------------------------------------------------- block structure
 
+-- ">" is left out on purpose: "local x: Type<T>" is often followed by an if statement.
 local BEFORE_EXPRESSION = {}
-for word in string.gmatch("= ( [ { , return and or not + - * / // % ^ .. == ~= < > <= >= # += -= *= /= //= %= ^= ..=", "%S+") do
+for word in string.gmatch("= ( [ { , return and or not + - * / // % ^ .. == ~= < <= >= # += -= *= /= //= %= ^= ..=", "%S+") do
 	BEFORE_EXPRESSION[word] = true
 end
 
@@ -289,8 +292,9 @@ function Analyzer.score(metrics, scriptFindings)
 	total += streamingPenalty
 	table.insert(rows, { id = "streaming", value = metrics.streaming and 1 or 0, soft = 1, penalty = streamingPenalty })
 
-	local scriptPenalty = 0
+	local scriptPenalty, endless = 0, false
 	for _, f in scriptFindings do
+		endless = endless or f.rule == "endlessLoop"
 		scriptPenalty += Analyzer.ScriptWeight[f.rule] or 0
 	end
 	scriptPenalty = math.min(scriptPenalty, Analyzer.ScriptMax)
@@ -304,6 +308,9 @@ function Analyzer.score(metrics, scriptFindings)
 		return a.id < b.id
 	end)
 	local score = math.clamp(math.floor(100 - total + 0.5), 0, 100)
+	if endless then
+		score = math.min(score, Analyzer.EndlessLoopCap)
+	end
 	local verdict = if score >= 80 then "good" elseif score >= 60 then "ok" elseif score >= 40 then "heavy" else "bad"
 	return { score = score, verdict = verdict, rows = rows }
 end
@@ -788,7 +795,7 @@ function render()
 			page = "result"
 			render()
 		end)
-		label(L.copy, 15, false, root, color("DimmedText"))
+		label(L.copy, 15, false, root, color("SubText"))
 		local box = make("TextBox", {
 			Text = reportText(), TextEditable = false, ClearTextOnFocus = false, MultiLine = true,
 			TextSize = 15, Font = Enum.Font.Code, TextWrapped = true,
@@ -827,7 +834,7 @@ function render()
 
 	if not current then
 		label(L.start, 17, false, root)
-		label(L.note, 15, false, root, color("DimmedText"))
+		label(L.note, 15, false, root, color("SubText"))
 		return
 	end
 
@@ -835,7 +842,7 @@ function render()
 	label(result.score .. "/100", 40, true, root, VERDICT_COLOR[result.verdict]).Name = "Score"
 	label(L[result.verdict], 18, true, root)
 	label(message or comparison(), 16, false, root)
-	label(L.note, 14, false, root, color("DimmedText"))
+	label(L.note, 14, false, root, color("SubText"))
 
 	if current.diff then
 		for _, key in current.diff.added do
@@ -875,7 +882,7 @@ function render()
 				end
 			end
 			label(title, 16, true, c)
-			label("-" .. points(row.penalty) .. "  " .. L[row.id][2], 15, false, c, color("DimmedText"))
+			label("-" .. points(row.penalty) .. "  " .. L[row.id][2], 15, false, c, color("SubText"))
 		end
 	end
 	for _, f in current.findings do
@@ -888,13 +895,13 @@ function render()
 		end)
 		c.Name = "Finding"
 		label(L[f.rule], 16, true, c)
-		label(f.path .. ":" .. f.line, 15, false, c, color("DimmedText"))
+		label(f.path .. ":" .. f.line, 15, false, c, color("SubText"))
 	end
 	if shown == 0 then
 		label(L.clean, 16, false, root)
 	end
 	if current.unread > 0 then
-		label(string.format(L.unread, current.unread, current.scriptCount), 14, false, root, color("DimmedText"))
+		label(string.format(L.unread, current.unread, current.scriptCount), 14, false, root, color("SubText"))
 	end
 end
 
