@@ -59,5 +59,20 @@ local s1 = snap({ streaming = true, parts = 100 }, { { path = "S.A", rule = "fra
 local s2 = snap({ streaming = true, parts = 9000 }, { { path = "S.B", rule = "endlessLoop" } })
 local d = A.diff(s1, s2)
 check("diff", d.changes.parts == 8900 and d.changes.lights == nil and d.added[1] == "S.B|endlessLoop" and d.fixed[1] == "S.A|frameScan" and d.score == s2.score - s1.score)
+-- what Studio does to a table passed through plugin:SetSetting
+local function studioSettings(value)
+	if type(value) ~= "table" then return value end
+	local copy = {}
+	for k, v in value do
+		copy[if type(k) == "string" then (string.gsub(k, "%.", "_")) else k] = studioSettings(v)
+	end
+	return copy
+end
+local reloaded = A.diff(studioSettings(s1), s1)
+check("same scan after saving has no changes", reloaded.score == 0 and #reloaded.added == 0 and #reloaded.fixed == 0 and next(reloaded.changes) == nil)
+local fixedLater = A.diff(studioSettings(s1), s2)
+check("saved script path survives", fixedLater.fixed[1] == "S.A|frameScan" and fixedLater.added[1] == "S.B|endlessLoop")
+local v100 = { score = 90, metrics = {}, scripts = { ["S_A|frameScan"] = 1 } }
+check("old saves do not report false changes", #A.diff(v100, s1).added == 0 and #A.diff(v100, s1).fixed == 0)
 print(pass .. " passed, " .. fail .. " failed")
 if fail > 0 then error("tests failed") end
