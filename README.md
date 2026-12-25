@@ -6,6 +6,8 @@ A free Roblox Studio plugin. Press **Scan** and get a score out of 100, the thin
 
 [Bahasa Indonesia](#bahasa-indonesia)
 
+<img src="screenshot.png" width="364" alt="Potato Check panel showing 88 out of 100, 12 points lower than the last scan, with a list of what costs points">
+
 ## What it does
 
 - **Score out of 100** for the whole place, with a plain verdict.
@@ -40,6 +42,8 @@ The score starts at 100. Nothing is lost up to the first number, and the most is
 | Highlights that are on | 5 | 30 | 4 |
 | StreamingEnabled off with more than 5,000 parts | | | 10 |
 | Script problems (10 per endless loop, 5 for the others) | | | 30 |
+
+A place with an endless loop never scores above 50, because that can freeze the game.
 
 80 and up looks safe, 60 is okay, 40 is heavy, below that is likely to lag.
 
