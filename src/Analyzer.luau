@@ -95,8 +95,9 @@ end
 
 ---------------------------------------------------------------- block structure
 
+-- ">" is left out on purpose: "local x: Type<T>" is often followed by an if statement.
 local BEFORE_EXPRESSION = {}
-for word in string.gmatch("= ( [ { , return and or not + - * / // % ^ .. == ~= < > <= >= # += -= *= /= //= %= ^= ..=", "%S+") do
+for word in string.gmatch("= ( [ { , return and or not + - * / // % ^ .. == ~= < <= >= # += -= *= /= //= %= ^= ..=", "%S+") do
 	BEFORE_EXPRESSION[word] = true
 end
 
